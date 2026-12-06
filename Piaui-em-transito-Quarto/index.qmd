@@ -1,0 +1,157 @@
+---
+title: "Piauí em trânsito"
+title-block-style: none
+listing:
+  id: publicacoes
+  contents: posts
+  sort: "date desc"
+  type: default
+  fields: [title, description, date, categories]
+page-layout: full
+format:
+  html:
+    toc: false
+---
+
+```{=html}
+<div class="bento"><header class="tile heroTile"><div class="eyebrow">Segurança viária · Piauí · 2022</div><h1>O que muda com a idade de quem pilota?</h1><p>Uma análise em R da gravidade dos sinistros com motociclistas nas rodovias federais do Piauí.</p><nav class="jump"><a href="#tutorial">Começar o tutorial em R ↓</a><a href="#geografia">Explorar o mapa</a></nav></header><aside class="tile statTile"><span class="heroMark" role="img" aria-label="Símbolo colorido do mapa do Piauí"></span><div><strong>529</strong><span>condutores analisados</span><p>53 municípios com registros utilizáveis.</p></div></aside><nav class="abas" role="tablist" aria-label="Etapas da análise"><button type="button" role="tab" id="aba-dados" aria-controls="dados" aria-selected="true">Tutorial e código R</button><button type="button" role="tab" id="aba-obitos" aria-controls="obitos" aria-selected="false">Óbitos · Atlas</button><button type="button" role="tab" id="aba-analise" aria-controls="analise" aria-selected="false">Resultados</button><button type="button" role="tab" id="aba-mapa-municipal" aria-controls="mapa-municipal" aria-selected="false">Mapa municipal</button><button type="button" role="tab" id="aba-projeto" aria-controls="projeto" aria-selected="false">Projeto e fontes</button></nav><div id="dados" class="tabContent" role="tabpanel" tabindex="0" aria-labelledby="aba-dados"><section class="tile full" id="tutorial"><h2>Tutorial no Positron: da coleta ao blog</h2><p>Comece com uma pergunta: quantos residentes do Piauí morreram em sinistros com motocicletas em 2022? Depois investigue a gravidade das lesões entre os condutores registrados pela PRF.</p><details open><summary>1. Abra o projeto</summary><p><a href="https://piaui-em-transito-economia-2022.castrosousaalexandra.chatgpt.site/projeto.zip" download>Baixe o projeto Quarto original</a>, extraia o ZIP e abra a pasta que contém <code>_quarto.yml</code> em <i>File → Open Folder</i>. Execute no console R o comando abaixo. As três respostas devem ser <code>TRUE</code>.</p><pre><code>file.exists(c(&quot;_quarto.yml&quot;, &quot;assets/atlas-obitos.R&quot;, &quot;assets/analise.R&quot;))</code></pre></details><details><summary>2. Prepare o ambiente</summary><p>Instale os pacotes uma vez. O script do Atlas também pode usar o programa pdftotext, quando ele já está instalado.</p><pre><code>install.packages(c(&quot;pdftools&quot;, &quot;readr&quot;, &quot;readxl&quot;, &quot;dplyr&quot;, &quot;jsonlite&quot;,
+                   &quot;stringi&quot;, &quot;MASS&quot;, &quot;numDeriv&quot;, &quot;ggplot2&quot;, &quot;scales&quot;,
+                   &quot;knitr&quot;, &quot;rmarkdown&quot;))</code></pre></details><details><summary>3. Baixe os óbitos do Atlas</summary><p>Execute o script. Ele baixa o PDF oficial em <code>cache/</code>, localiza a linha “Piauí” na Tabela 13.3 e lê as onze colunas anuais. As três últimas colunas do PDF são variações percentuais e ficam fora da contagem. Confira a linha de 2022 no console: devem aparecer 604 óbitos.</p><pre><code>source(&quot;assets/atlas-obitos.R&quot;, encoding = &quot;UTF-8&quot;)
+subset(serie, ano == 2022)</code></pre></details><details><summary>4. Monte a base para o modelo</summary><p>Abra <code>assets/analise.R</code>. O bloco 1 baixa a PRF e a Senatran. O bloco 2 consulta população e renda no SIDRA e combina os municípios. O bloco 3 filtra os condutores e ordena a gravidade. No fim desta etapa de seleção, o console deve mostrar 563 registros selecionados e 529 analisados.</p><pre><code>source(&quot;assets/analise.R&quot;, encoding = &quot;UTF-8&quot;)
+table(dados$gravidade)
+length(unique(dados$id))  # 53 municípios</code></pre></details><details><summary>5. Leia os resultados e renderize</summary><p>No mesmo script, o bloco 4 calcula razões de chances e intervalos de confiança. O bloco 5 produz a curva por idade e exporta as probabilidades que alimentam o mapa. Confira a tabela do modelo no console. Depois, em um terminal na pasta do projeto, execute <code>quarto preview</code> para abrir o blog e <code>quarto render</code> para gerar os arquivos HTML em <code>dist/</code>.</p><pre><code>print(tabela)
+head(read.csv(&quot;assets/obitos-piaui.csv&quot;))</code></pre></details><p><b>Estrutura do código.</b> A pasta <code>assets/</code> reúne os scripts e os resultados. A pasta <code>cache/</code> guarda as fontes baixadas. <code>index.qmd</code> organiza a página inicial e <code>posts/gravidade/index.qmd</code> contém a postagem.</p><nav class="jump"><a href="#obitos">Ver óbitos do Atlas</a><a href="#coleta">Ler os blocos de R</a></nav></section><section class="tile wide" id="coleta"><h2>Como puxar os dados no R</h2><p>Execute os blocos na ordem apresentada. O primeiro prepara a pasta de cache. Os seguintes leem os registros individuais da PRF, a frota municipal da Senatran e as tabelas do SIDRA/IBGE.</p><details><summary>Preparar o ambiente e a função de download</summary><pre><code># Execute na raiz do projeto, no Positron ou RStudio.
+# install.packages(c("readr", "readxl", "dplyr", "jsonlite", "stringi", "MASS", "numDeriv", "ggplot2"))
+library(dplyr)
+library(ggplot2)
+dir.create("cache", showWarnings = FALSE)
+baixar &lt;- function(url, arquivo) {
+  destino &lt;- file.path("cache", arquivo)
+  if (!file.exists(destino)) {
+    temporario &lt;- tempfile(tmpdir = "cache")
+    download.file(url, temporario, mode = "wb")
+    stopifnot(file.rename(temporario, destino))
+  }
+  destino
+}</code></pre></details><h3>PRF e Senatran</h3><pre><code># 1. Baixar os registros por pessoa e a frota de dezembro.
+prf_url &lt;- "https://drive.usercontent.google.com/download?id=1sd8YIqIHapYaxQeaa-6yeWMdVLTl6hgD&amp;export=download&amp;confirm=t"
+sen_url &lt;- paste0("https://www.gov.br/transportes/pt-br/assuntos/transito/",
+  "arquivos-senatran/estatisticas/renavam/2022/dezembro/",
+  "frota_munic_modelo_dezembro_2022.xls/@@download/file")
+zip_prf &lt;- baixar(prf_url, "prf.zip")
+csv_prf &lt;- unzip(zip_prf, files = "acidentes2022.csv", exdir = "cache")
+prf &lt;- readr::read_delim(csv_prf, delim = ";", locale = readr::locale(encoding = "Latin1"),
+  col_types = readr::cols(.default = readr::col_character()))
+frota &lt;- readxl::read_excel(baixar(sen_url, "frota.xls"), skip = 2)</code></pre><h3>IBGE e união das fontes</h3><pre><code># 2. Consultar a população e o rendimento médio no SIDRA.
+sidra &lt;- function(consulta, arquivo) {
+  bruto &lt;- jsonlite::fromJSON(baixar(paste0("https://apisidra.ibge.gov.br/values/", consulta), arquivo))
+  bruto[-1, ] |&gt; transmute(id = D1C, valor = as.numeric(V))
+}
+pop &lt;- sidra("t/4714/n6/in%20n3%2022/v/93/p/2022", "pop.json") |&gt; rename(populacao = valor)
+renda &lt;- sidra("t/10295/n6/in%20n3%2022/v/13431/p/2022/c2/6794/c86/95251/c58/95253",
+  "renda.json") |&gt; rename(renda_pc = valor)
+chave &lt;- function(x) gsub("[^A-Z0-9]", "", toupper(stringi::stri_trans_general(x, "Latin-ASCII")))
+grade &lt;- readr::read_csv("assets/grade.csv", col_types = "ccdd")
+municipios &lt;- grade |&gt; mutate(nome = chave(municipio)) |&gt;
+  left_join(pop, by = "id") |&gt; left_join(renda, by = "id") |&gt;
+  left_join(frota |&gt; filter(UF == "PI") |&gt;
+    transmute(nome = chave(MUNICIPIO), motos = as.numeric(MOTOCICLETA)), by = "nome") |&gt;
+  mutate(motos_mil = 1000 * motos / populacao)
+stopifnot(nrow(municipios) == 224, !anyDuplicated(municipios$id))</code></pre><a href="assets/analise.R" download>Baixar o script completo (.R)</a></section><section class="tile narrow" id="amostra"><h2>Da base à amostra</h2><p><strong>563</strong> condutores de motocicleta identificados pela PRF no Piauí. Após selecionar registros com idade, gravidade e informações municipais utilizáveis, restaram <strong>529</strong>.</p><dl class="counts"><div><dt>Ilesos</dt><dd>31</dd></div><div><dt>Lesões leves</dt><dd>228</dd></div><div><dt>Lesões graves</dt><dd>205</dd></div><div><dt>Óbitos</dt><dd>65</dd></div></dl><p>O Atlas contabiliza 604 óbitos de motociclistas residentes no Piauí em 2022. Na amostra de condutores da PRF, 65 tiveram óbito registrado em sinistros nas rodovias federais do estado. A população coberta e a referência geográfica diferem. Somar as contagens ou dividir uma pela outra produziria um indicador sem interpretação. O modelo usa uma linha por condutor. A renda e a frota correspondem ao município da ocorrência.</p><details><summary>Ver seleção da amostra e ajuste do logit em R</summary><pre><code># 3. Selecionar um registro por condutor e definir a escala de gravidade.
+niveis &lt;- c("Ileso", "Lesões Leves", "Lesões Graves", "Óbito")
+selecionados &lt;- prf |&gt; filter(uf == "PI", tipo_envolvido == "Condutor", tipo_veiculo == "Motocicleta") |&gt;
+  distinct(id, pesid, .keep_all = TRUE)
+dados &lt;- selecionados |&gt; transmute(nome = chave(municipio), idade = as.numeric(idade),
+  gravidade = ordered(estado_fisico, levels = niveis)) |&gt;
+  left_join(municipios, by = "nome") |&gt;
+  filter(between(idade, 1, 110), !is.na(gravidade), !is.na(motos_mil), !is.na(renda_pc)) |&gt;
+  mutate(decadas = idade / 10, renda_100 = renda_pc / 100, frota_10 = motos_mil / 10)
+print(c(selecionados = nrow(selecionados), analisados = nrow(dados)))
+modelo &lt;- MASS::polr(gravidade ~ decadas + renda_100 + frota_10, data = dados, Hess = TRUE)</code></pre></details></section></div><div class="tabContent" role="tabpanel" tabindex="0" id="obitos" aria-labelledby="aba-obitos"><section class="tile wide"><h2>Óbitos de motociclistas residentes no Piauí</h2><p>Em 2022, o Atlas da Violência registra <b>604 óbitos</b>. Em 2023, foram <b>695</b>, um aumento de 91 mortes (15,1%). A série da Tabela 13.3 do Atlas 2025 usa o Sistema de Informações sobre Mortalidade (SIM), considera a UF de residência da vítima e contabiliza os códigos CID-10 V20 a V29.</p><img src="assets/obitos-piaui.svg" style="width:100%;height:auto" alt="Série anual de óbitos de motociclistas residentes no Piauí, detalhada na tabela. O ponto vermelho indica 2022."><p><a href="https://repositorio.ipea.gov.br/server/api/core/bitstreams/12f49ebe-cb2f-4f86-bf95-c563bc29f920/content#page=167">Fonte: Ipea e FBSP, Atlas da Violência 2025, p. 167, Tabela 13.3</a>.</p><h3>Como extrair a série em R</h3><details><summary>Abrir o código completo da extração, tabela e gráfico</summary><pre><code># Execute este arquivo a partir da raiz do projeto.
+# Em Windows e macOS, instale uma vez: install.packages(&quot;pdftools&quot;)
+dir.create(&quot;cache&quot;, showWarnings = FALSE)
+dir.create(&quot;assets&quot;, showWarnings = FALSE)
+url_atlas &lt;- paste0(&quot;https://repositorio.ipea.gov.br/server/api/core/bitstreams/&quot;,
+                    &quot;12f49ebe-cb2f-4f86-bf95-c563bc29f920/content&quot;)
+arquivo &lt;- &quot;cache/atlas_violencia_2025.pdf&quot;
+if (!file.exists(arquivo)) {
+  temporario &lt;- tempfile(tmpdir = &quot;cache&quot;)
+  download.file(url_atlas, temporario, mode = &quot;wb&quot;)
+  stopifnot(rawToChar(readBin(temporario, &quot;raw&quot;, 4)) == &quot;%PDF&quot;)
+  stopifnot(file.rename(temporario, arquivo))
+}
+
+# A tabela 13.3 ocupa a página 167 do PDF oficial.
+if (nzchar(Sys.which(&quot;pdftotext&quot;))) {
+  linhas &lt;- system2(&quot;pdftotext&quot;, c(&quot;-layout&quot;, &quot;-f&quot;, &quot;167&quot;, &quot;-l&quot;, &quot;167&quot;, arquivo, &quot;-&quot;),
+                    stdout = TRUE)
+} else {
+  pagina &lt;- pdftools::pdf_text(arquivo)[167]
+  linhas &lt;- strsplit(pagina, &quot;\n&quot;, fixed = TRUE)[[1]]
+}
+stopifnot(any(grepl(&quot;TABELA 13.3&quot;, linhas, fixed = TRUE)))
+anos &lt;- 2013:2023
+linha_pi &lt;- grep(&quot;^\\s*Piauí\\s+&quot;, linhas, value = TRUE)
+stopifnot(length(linha_pi) == 1)
+campos &lt;- strsplit(trimws(linha_pi), &quot;[[:space:]]+&quot;)[[1]]
+# A primeira coluna é a UF. As onze seguintes são contagens anuais.
+serie &lt;- data.frame(ano = anos, obitos = as.integer(campos[2:12]))
+stopifnot(!anyNA(serie), all(serie$obitos &gt;= 0))
+print(serie)
+write.csv(serie, &quot;assets/obitos-piaui.csv&quot;, row.names = FALSE)
+svg(&quot;assets/obitos-piaui.svg&quot;, width = 8, height = 3.4, pointsize = 11)
+par(mar = c(3.8, 4.3, 0.8, 0.8))
+plot(serie$ano, serie$obitos, type = &quot;o&quot;, pch = 16, lwd = 2,
+     col = &quot;#124f88&quot;, xlab = &quot;Ano&quot;, ylab = &quot;Óbitos&quot;, xaxt = &quot;n&quot;, ylim = c(0, 800))
+axis(1, at = anos, labels = anos)
+points(2022, serie$obitos[serie$ano == 2022], pch = 19, col = &quot;#d9482f&quot;, cex = 1.6)
+invisible(dev.off())
+</code></pre></details><nav class="jump"><a href="assets/atlas-obitos.R" download>Baixar script R</a><a href="assets/obitos-piaui.csv" download>Baixar série em CSV</a></nav></section><section class="tile narrow"><h2>Óbitos por ano</h2><table><thead><tr><th>Ano</th><th>Óbitos</th></tr></thead><tbody><tr><td>2013</td><td>614</td></tr><tr><td>2014</td><td>720</td></tr><tr><td>2015</td><td>688</td></tr><tr><td>2016</td><td>695</td></tr><tr><td>2017</td><td>631</td></tr><tr><td>2018</td><td>614</td></tr><tr><td>2019</td><td>587</td></tr><tr><td>2020</td><td>610</td></tr><tr><td>2021</td><td>551</td></tr><tr><td>2022</td><td>604</td></tr><tr><td>2023</td><td>695</td></tr></tbody></table></section></div><div id="analise" class="tabContent" role="tabpanel" tabindex="0" aria-labelledby="aba-analise"><section class="tile half" id="resultados"><h2>O que o modelo estimou?</h2><div class="scroll"><table><thead><tr><th>Variação analisada</th><th>Razão de chances</th><th>IC de 95%</th></tr></thead><tbody><tr><td>10 anos a mais de idade</td><td>1,25</td><td>1,10 a 1,41</td></tr><tr><td>R$ 100 a mais de renda per capita</td><td>0,83</td><td>0,78 a 0,88</td></tr><tr><td>10 motos a mais por mil habitantes</td><td>0,97</td><td>0,95 a 0,99</td></tr></tbody></table></div><p>Uma razão de chances acima de 1 indica associação com maior gravidade. Os intervalos de 95% levam em conta o agrupamento de condutores por município.</p><details><summary>Código R da tabela e dos intervalos</summary><pre><code># 4. Tabela de razões de chances, com IC de 95% agrupado por município.
+X &lt;- as.matrix(dados[c("decadas", "renda_100", "frota_10")])
+y &lt;- as.integer(dados$gravidade)
+theta &lt;- c(coef(modelo), modelo$zeta)
+log_individual &lt;- function(t) {
+  eta &lt;- drop(X %*% t[1:3])
+  F &lt;- cbind(0, sapply(t[4:6], function(limite) plogis(limite - eta)), 1)
+  log(pmax(F[cbind(seq_along(y), y+1)] - F[cbind(seq_along(y), y)], 1e-15))
+}
+scores &lt;- rowsum(numDeriv::jacobian(log_individual, theta), dados$id)
+H_inv &lt;- solve(numDeriv::hessian(function(t) -sum(log_individual(t)), theta))
+N &lt;- length(y); G &lt;- nrow(scores)
+V &lt;- H_inv %*% crossprod(scores) %*% H_inv * G/(G-1) * (N-1)/(N-length(theta))
+b &lt;- coef(modelo); ep &lt;- sqrt(diag(V))[1:3]
+tabela &lt;- data.frame(variavel = names(b), RC = exp(b),
+  inferior = exp(b - 1.96*ep), superior = exp(b + 1.96*ep))
+print(tabela)</code></pre></details></section><section class="tile half" id="grafico"><h2>Como a probabilidade varia com a idade?</h2><svg id="curva" viewbox="0 0 660 235" role="img" aria-label="Probabilidade estimada de lesão grave ou óbito por idade"></svg><p>Probabilidade estimada de lesão grave ou óbito, com renda e frota fixadas nas medianas da amostra.</p><details><summary>Gerar a curva com ggplot2</summary><pre><code># 5. Probabilidades por idade e por município para o mesmo perfil etário.
+resumo &lt;- dados |&gt; group_by(id) |&gt; summarise(n = n(), k = sum(as.integer(gravidade) &gt;= 3))
+prever &lt;- function(idade_ref, renda, frota) {
+  novos &lt;- data.frame(decadas = idade_ref / 10, renda_100 = renda / 100, frota_10 = frota / 10)
+  p &lt;- predict(modelo, newdata = novos, type = "probs")
+  rowSums(p[, c("Lesões Graves", "Óbito"), drop = FALSE])
+}
+curva &lt;- data.frame(idade = seq(min(dados$idade), max(dados$idade)))
+curva$p &lt;- prever(curva$idade, median(dados$renda_pc), median(dados$motos_mil))
+print(ggplot(curva, aes(idade, p)) + geom_line(linewidth = 1, colour = "#006c64") +
+  scale_y_continuous(labels = scales::label_percent()) +
+  labs(x = "Idade do condutor (anos)", y = "Probabilidade de lesão grave ou óbito") + theme_minimal())</code></pre></details></section><section class="tile full insight" id="interpretacao"><h2>Por que a curva responde à idade?</h2><p>Em Teresina, o modelo estima <b>36,1% aos 35 anos</b> e <b>41,3% aos 45 anos</b>, para a mesma renda e frota. A diferença é de 5,2 pontos percentuais. A razão de chances referente a uma década é 1,25. Uma probabilidade perfeitamente inelástica em relação à idade teria variação percentual zero diante de uma mudança percentual na idade.</p></section></div><div id="mapa-municipal" class="tabContent" role="tabpanel" tabindex="0" aria-labelledby="aba-mapa-municipal"><section class="tile full" id="geografia"><h2>Compare os municípios do Piauí</h2><p>Escolha a idade e clique em um hexágono ou selecione o município pelo nome. Alterne entre a estimativa do modelo e a proporção observada. Em cinza, municípios sem registros utilizáveis.</p><div class="panel box"><div><svg id="mapa" role="img" aria-label="Cartograma hexagonal dos municípios do Piauí. Use também o seletor ao lado."></svg><div class="note">0% <span class="grad"></span> 100%　<span class="gray"></span> Sem observações utilizáveis</div></div><div><label class="control">Indicador<select id="camada"><option value="estimado">Probabilidade estimada</option><option value="observado">Proporção observada</option></select></label><label class="control">Idade de referência · <output id="anos">35 anos</output><input id="idade" type="range"></label><label class="control">Município<select id="cidade"></select></label><div id="detalhe" aria-live="polite"></div></div></div><details><summary>Gerar os dados do mapa em R</summary><pre><code>mapa &lt;- municipios |&gt; left_join(resumo, by = "id") |&gt; mutate(n = coalesce(n, 0L), k = coalesce(k, 0L))
+mapa$p_35 &lt;- NA_real_
+i &lt;- mapa$n &gt; 0
+mapa$p_35[i] &lt;- prever(35, mapa$renda_pc[i], mapa$motos_mil[i])
+# A interface usa o mesmo logit para atualizar as cores conforme a idade selecionada.
+exportar &lt;- list(cities = mapa |&gt; transmute(id, name = municipio, x, y, n, k, income = renda_pc, motos = motos_mil),
+  b = unname(b), cut = unname(modelo$zeta), se = unname(ep), total = nrow(selecionados),
+  n = N, mun = G, ages = range(dados$idade), median = median(dados$idade),
+  freq = as.integer(table(dados$gravidade)))
+jsonlite::write_json(exportar, "assets/resultados.json", auto_unbox = TRUE, na = "null", digits = 12)</code></pre></details></section></div><div id="projeto" class="tabContent" role="tabpanel" tabindex="0" aria-labelledby="aba-projeto"><section class="tile full" id="materiais"><h2>Reproduza a análise</h2><p>O modelo ordenado segue Cunto e Ferreira (2017). Os dados locais de renda e frota ampliam a especificação para o Piauí. A análise estima a gravidade entre condutores que já se envolveram em sinistros registrados pela PRF.</p><nav class="jump"><a href="https://piaui-em-transito-economia-2022.castrosousaalexandra.chatgpt.site/projeto.zip" download>Projeto Quarto original (.zip)</a><a href="posts/gravidade/index.html">Postagem completa</a><a href="sobre.html">Referências e fontes</a></nav></section></div></div><script src="assets/mapa.js"></script><script src="assets/abas.js"></script>
+```
+
+```{r}
+#| echo: false
+#| results: asis
+cat("<script>iniciarAtlas(", paste(readLines("assets/resultados.json", encoding = "UTF-8"), collapse = ""), ");</script>")
+```
+
+## Publicações
+
+::: {#publicacoes}
+:::

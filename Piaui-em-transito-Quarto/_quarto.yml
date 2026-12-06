@@ -1,0 +1,24 @@
+project:
+  type: website
+  output-dir: dist
+  execute-dir: project
+  resources:
+    - assets/
+  render:
+    - index.qmd
+    - sobre.qmd
+    - "posts/**/*.qmd"
+website:
+  title: "Piauí em trânsito"
+  navbar:
+    right:
+      - href: index.qmd
+        text: Posts
+      - href: sobre.qmd
+        text: Sobre
+  page-footer: "Ciência de Dados · Economia · UFPI"
+lang: pt-BR
+format:
+  html:
+    theme: cosmo
+    css: assets/estilo.css
